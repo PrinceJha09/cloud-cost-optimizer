@@ -1,0 +1,180 @@
+{
+  "project_name": "food delivery app",
+  "analysis": {
+    "total_monthly_cost": 54300,
+    "budget": 50000,
+    "budget_variance": 4300,
+    "service_costs": {
+      "Virtual Machines": 21600,
+      "Managed PostgreSQL": 14200,
+      "Object Storage": 7500,
+      "Load Balancer": 7500,
+      "Uptime Monitoring": 3500
+    },
+    "high_cost_services": {
+      "Virtual Machines": 21600,
+      "Managed PostgreSQL": 14200
+    },
+    "is_over_budget": true
+  },
+  "recommendations": [
+    {
+      "title": "Optimize PostgreSQL",
+      "service": "Managed PostgreSQL",
+      "current_cost": 14200,
+      "potential_savings": 2000,
+      "recommendation_type": "optimization",
+      "description": "Tune database configuration and optimize queries to reduce resource utilization.",
+      "implementation_effort": "medium",
+      "risk_level": "low",
+      "steps": [
+        "Monitor PostgreSQL metrics for bottlenecks",
+        "Adjust database configuration parameters",
+        "Review query performance with EXPLAIN ANALYZE"
+      ],
+      "cloud_providers": [
+        "AWS",
+        "Azure",
+        "GCP"
+      ]
+    },
+    {
+      "title": "Use Free Tier Load Balancer",
+      "service": "Load Balancer",
+      "current_cost": 7500,
+      "potential_savings": 7500,
+      "recommendation_type": "free_tier",
+      "description": "Replace paid load balancers with free tier alternatives, such as AWS ELB or Azure Load Balancer.",
+      "implementation_effort": "high",
+      "risk_level": "medium",
+      "steps": [
+        "Identify load balancing requirements and constraints",
+        "Choose a suitable free tier load balancer",
+        "Configure and test the new load balancer"
+      ],
+      "cloud_providers": [
+        "AWS",
+        "Azure"
+      ]
+    },
+    {
+      "title": "Right Size Virtual Machines",
+      "service": "Virtual Machines",
+      "current_cost": 21600,
+      "potential_savings": 6000,
+      "recommendation_type": "right_sizing",
+      "description": "Downsize or rights-size virtual machines to match workload requirements.",
+      "implementation_effort": "medium",
+      "risk_level": "low",
+      "steps": [
+        "Analyze VM utilization and performance metrics",
+        "Identify underutilized or oversized VMs",
+        "Resize or downsize the identified VMs"
+      ],
+      "cloud_providers": [
+        "AWS",
+        "Azure",
+        "GCP"
+      ]
+    },
+    {
+      "title": "Use Open Source Monitoring",
+      "service": "Uptime Monitoring",
+      "current_cost": 3500,
+      "potential_savings": 3500,
+      "recommendation_type": "open_source",
+      "description": "Replace paid uptime monitoring with open-source alternatives, such as Prometheus or Grafana.",
+      "implementation_effort": "high",
+      "risk_level": "medium",
+      "steps": [
+        "Identify monitoring requirements and constraints",
+        "Choose a suitable open-source monitoring tool",
+        "Configure and test the new monitoring setup"
+      ],
+      "cloud_providers": [
+        "AWS",
+        "Azure",
+        "GCP"
+      ]
+    },
+    {
+      "title": "Use Cost-Effective Storage",
+      "service": "Object Storage",
+      "current_cost": 7500,
+      "potential_savings": 2500,
+      "recommendation_type": "cost_effective_storage",
+      "description": "Migrate object storage to cost-effective alternatives, such as AWS S3 or Azure Blob Storage.",
+      "implementation_effort": "medium",
+      "risk_level": "low",
+      "steps": [
+        "Analyze object storage usage and costs",
+        "Identify suitable cost-effective storage options",
+        "Migrate data to the new storage solution"
+      ],
+      "cloud_providers": [
+        "AWS",
+        "Azure"
+      ]
+    },
+    {
+      "title": "Use Azure Blob Storage for Images",
+      "service": "Object Storage",
+      "current_cost": 7500,
+      "potential_savings": 1000,
+      "recommendation_type": "alternative_provider",
+      "description": "Migrate images to Azure Blob Storage, which offers competitive pricing and features.",
+      "implementation_effort": "medium",
+      "risk_level": "low",
+      "steps": [
+        "Identify image storage requirements and constraints",
+        "Choose Azure Blob Storage as the new image storage solution",
+        "Configure and test the new image storage setup"
+      ],
+      "cloud_providers": [
+        "Azure"
+      ]
+    },
+    {
+      "title": "Use AWS S3 for Images",
+      "service": "Object Storage",
+      "current_cost": 7500,
+      "potential_savings": 1000,
+      "recommendation_type": "alternative_provider",
+      "description": "Migrate images to AWS S3, which offers competitive pricing and features.",
+      "implementation_effort": "medium",
+      "risk_level": "low",
+      "steps": [
+        "Identify image storage requirements and constraints",
+        "Choose AWS S3 as the new image storage solution",
+        "Configure and test the new image storage setup"
+      ],
+      "cloud_providers": [
+        "AWS"
+      ]
+    },
+    {
+      "title": "Use GCP Cloud Storage for Images",
+      "service": "Object Storage",
+      "current_cost": 7500,
+      "potential_savings": 1000,
+      "recommendation_type": "alternative_provider",
+      "description": "Migrate images to GCP Cloud Storage, which offers competitive pricing and features.",
+      "implementation_effort": "medium",
+      "risk_level": "low",
+      "steps": [
+        "Identify image storage requirements and constraints",
+        "Choose GCP Cloud Storage as the new image storage solution",
+        "Configure and test the new image storage setup"
+      ],
+      "cloud_providers": [
+        "GCP"
+      ]
+    }
+  ],
+  "summary": {
+    "total_potential_savings": 24500,
+    "savings_percentage": 45.12,
+    "recommendations_count": 8,
+    "high_impact_recommendations": 0
+  }
+}

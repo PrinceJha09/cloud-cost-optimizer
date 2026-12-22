@@ -1,0 +1,11 @@
+# Secrets
+.env
+
+# Files generated when the tool runs
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
