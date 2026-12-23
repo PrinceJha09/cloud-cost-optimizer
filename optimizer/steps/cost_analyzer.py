@@ -64,7 +64,7 @@ def build_report(profile: dict[str, Any], billing: list[dict[str, Any]]) -> dict
         "project_name": profile["name"],
         "analysis": analysis,
         "recommendations": recommendations,
-        "summary": summarize(analysis["total_monthly_cost"], recommendations),
+        "summary": summarize(analysis, recommendations),
     }
 
 
@@ -88,9 +88,10 @@ def analyze_costs(budget: float, billing: list[dict[str, Any]]) -> dict[str, Any
     }
 
 
-def summarize(total_cost: float, recommendations: list[dict[str, Any]]) -> dict[str, Any]:
-    """Add up the savings. They can overlap, so they never exceed the total cost."""
-    savings = min(sum(r["potential_savings"] for r in recommendations), total_cost)
+def summarize(analysis: dict[str, Any], recommendations: list[dict[str, Any]]) -> dict[str, Any]:
+    """Add up the savings, without counting more for a service than it costs."""
+    total_cost = analysis["total_monthly_cost"]
+    savings = sum(_savings_per_service(analysis["service_costs"], recommendations).values())
     return {
         "total_potential_savings": round(savings, 2),
         "savings_percentage": round(savings / total_cost * 100, 2),
@@ -100,6 +101,16 @@ def summarize(total_cost: float, recommendations: list[dict[str, Any]]) -> dict[
         ),
     }
 
+
+def _savings_per_service(
+    service_costs: dict[str, float], recommendations: list[dict[str, Any]]
+) -> dict[str, float]:
+    """Add up the savings of each service, capped at the cost of that service."""
+    savings: dict[str, float] = {}
+    for item in recommendations:
+        service = item["service"]
+        savings[service] = savings.get(service, 0) + item["potential_savings"]
+    return {name: min(amount, service_costs[name]) for name, amount in savings.items()}
 
 def _get_recommendations(
     profile: dict[str, Any], analysis: dict[str, Any]
