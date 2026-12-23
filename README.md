@@ -149,9 +149,13 @@ cloud-cost-optimizer/
 │       ├── config.py            `.env` settings and file paths
 │       ├── storage.py           Reads and writes files
 │       └── errors.py            The error type shown to the user
+├── tests/
+│   └── test_cost_analyzer.py    Tests for the cost calculations
 ├── samples/                     Example input and output files
 ├── .env.example                 Template for your settings
-└── requirements.txt             Python packages to install
+├── pytest.ini                   Test settings
+├── requirements.txt             Packages to run the tool
+└── requirements-dev.txt         Also installs pytest, to run the tests
 ```
 
 Details worth knowing:
@@ -162,8 +166,20 @@ Details worth knowing:
   the total monthly cost.
 - Incomplete recommendations are left out, and so are those that contradict the bill: for a
   service that is not billed, or saving more than the service costs. At least 6 must remain.
-- Savings can overlap, so the total saving is limited to the total cost.
+- Savings can overlap, so the total counts at most the full cost of each service.
 - Billing is synthetic. The prices are estimates by the LLM, not real quotes.
+
+## Run the tests
+
+With the virtual environment active:
+
+```
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests cover the cost totals, the budget comparison and the savings cap. They need no API key
+and make no LLM calls.
 
 ## Troubleshooting
 
@@ -179,6 +195,7 @@ Details worth knowing:
 ## Tools Used
 
 - **Python 3.12**, **`huggingface_hub`**, **`python-dotenv`** — Core application runtime, Hugging Face client for LLM integration, and environment variable management.
+- **`pytest`**: automated tests for the cost calculations.
 - **Groq API** (`openai/gpt-oss-20b`) — Default LLM for AI-powered profile analysis, cloud cost estimation, and optimization recommendations.
-- **Meta Llama 3.1 8B Instruct** — Used to generate and prepare sample input files.
+- **Meta Llama 3.1 8B Instruct** — Used to generate the sample profile, billing and report in `samples/`.
 - **Claude (Anthropic AI Assistant)** — Used as a coding assistant at various stages of development for debugging, prompt refinements, implementation approaches, and improving code quality and documentation.
