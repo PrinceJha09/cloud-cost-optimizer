@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>food delivery app - Cloud Cost Report</title>
+<style>
+/* Styles of the HTML dashboard. html_report.py copies them into the page. */
+
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9;
+  --card: #ffffff;
+  --text: #191919;
+  --muted: #666666;
+  --border: #e7e7e7;
+  --bar: #257de0;
+  --over: #b42526;
+  --within: #006c10;
+  --color-1: #257de0;
+  --color-2: #f47230;
+  --color-3: #00b894;
+  --color-4: #f2a600;
+  --color-5: #ee7fac;
+  --color-6: #008a17;
+  --color-7: #6a4ce2;
+  --color-8: #8c8c8c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b;
+    --card: #191919;
+    --text: #efefef;
+    --muted: #9c9c9c;
+    --border: #303030;
+    --bar: #338ced;
+    --over: #f28384;
+    --within: #53c556;
+    --color-1: #338ced;
+    --color-2: #e76624;
+    --color-3: #00a888;
+    --color-4: #d28e05;
+    --color-5: #e24d8b;
+    --color-6: #0aac23;
+    --color-7: #9887ef;
+    --color-8: #7d7d7d;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+}
+
+main { max-width: 1100px; margin: 0 auto; padding: 32px 16px; }
+main > * { margin-bottom: 20px; }
+
+h1 { margin: 0; font-size: 30px; line-height: 1.2; }
+h1::first-letter { text-transform: uppercase; }
+h2 { margin: 0 0 16px; font-size: 17px; }
+h3 { margin: 0; font-size: 16px; }
+p { margin: 6px 0; }
+a { color: inherit; }
+small, .muted { color: var(--muted); font-size: 13px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+}
+
+/* Page sections */
+.kpis { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.number { margin: 0; font-size: 28px; font-weight: 600; }
+.status { font-weight: 600; }
+.over { color: var(--over); }
+.within { color: var(--within); }
+
+.charts, .recommendations { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+.wide { grid-column: 1 / -1; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
+.tags li { padding: 2px 10px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
+ol { margin: 8px 0 0; padding-left: 20px; }
+
+/* One color per service, used in every chart. 8 is "Other services". */
+.color-1 { --bar: var(--color-1); }
+.color-2 { --bar: var(--color-2); }
+.color-3 { --bar: var(--color-3); }
+.color-4 { --bar: var(--color-4); }
+.color-5 { --bar: var(--color-5); }
+.color-6 { --bar: var(--color-6); }
+.color-7 { --bar: var(--color-7); }
+.color-8 { --bar: var(--color-8); }
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--bar);
+}
+
+/* Donut chart and its legend */
+.donut-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+.donut-layout > :last-child { flex: 1 1 230px; }
+.donut { position: relative; width: 210px; margin: 0 auto; }
+.donut svg { display: block; overflow: visible; }
+.slice {
+  fill: none;
+  stroke: var(--bar);
+  stroke-width: 32;
+  cursor: pointer;
+  transition: stroke-width 0.15s, opacity 0.15s;
+}
+.slice.active { stroke-width: 39; }
+.slice.faded, .legend.faded { opacity: 0.35; }
+.donut-center {
+  position: absolute;
+  inset: 24%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.donut-center strong { font-size: 21px; }
+
+button {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+button:hover { background: var(--page); }
+.legend {
+  display: grid;
+  grid-template-columns: 11px 1fr auto 48px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  border-color: transparent;
+  font-size: 14px;
+  text-align: left;
+}
+.legend small { display: block; }
+.legend[aria-pressed="true"] { border-color: var(--bar); }
+
+/* Bar charts: label, bar, value */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 90px;
+  gap: 12px;
+  align-items: center;
+  min-height: 40px;
+}
+#budget { --bar: var(--muted); }
+.saving.off { opacity: 0.4; }
+input { accent-color: var(--bar); width: 16px; height: 16px; vertical-align: -3px; }
+.row > span:first-child { padding: 4px 0; }
+.track { position: relative; align-self: stretch; display: flex; align-items: center; }
+.bar { height: 18px; border-radius: 0 4px 4px 0; background: var(--bar); transition: width 0.3s; }
+.limit { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--text); }
+.limit-key {
+  display: inline-block;
+  height: 14px;
+  margin-right: 8px;
+  border-left: 2px dashed var(--text);
+  vertical-align: middle;
+}
+.value { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Billing records */
+summary { cursor: pointer; font-weight: 600; }
+.scroll { overflow-x: auto; }
+table { width: 100%; min-width: 760px; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
+th.value, td.value { text-align: right; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .charts, .recommendations { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+  .card { break-inside: avoid; }
+  button:not(.legend) { display: none; }
+  .bar, .dot { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="muted">Cloud cost report for 2026-12</p>
+<h1>food delivery app</h1>
+<p>We are building a food delivery app for 10,000 users per month.</p>
+<ul class="tags"><li>backend: <strong>Node.js</strong></li><li>database: <strong>PostgreSQL</strong></li><li>images: <strong>object storage</strong></li><li>monitoring: <strong>monitoring</strong></li><li>analytics: <strong>basic analytics</strong></li></ul>
+<p class="muted">The bill is a synthetic example, and the savings are AI estimates.</p>
+</header>
+<section class="kpis" aria-label="Key figures">
+<div class="card"><p class="muted">Total monthly cost</p><p class="number">₹54,300</p><p class="muted"><span class="status over">&#9650; Over budget</span></p></div>
+<div class="card"><p class="muted">Monthly budget</p><p class="number">₹50,000</p><p class="muted">Cost is ₹4,300 above it</p></div>
+<div class="card"><p class="muted">Potential savings</p><p class="number">₹24,500</p><p class="muted">45.12% of the total cost</p></div>
+<div class="card"><p class="muted">Recommendations</p><p class="number">8</p><p class="muted">0 with high impact</p></div>
+</section>
+<div class="charts">
+<section class="card ">
+<h2>Monthly cost by service</h2>
+<div class="donut-layout">
+<div class="donut">
+<svg viewBox="-100 -100 200 200" aria-hidden="true">
+<path class="slice color-1" data-color="1" data-name="Virtual Machines" data-cost="₹21,600" data-share="39.8%" d="M 0.000 -80.000 A 80 80 0 0 1 49.512 62.838"></path>
+<path class="slice color-2" data-color="2" data-name="Managed PostgreSQL" data-cost="₹14,200" data-share="26.2%" d="M 47.917 64.062 A 80 80 0 0 1 -66.251 44.842"></path>
+<path class="slice color-3" data-color="3" data-name="Object Storage" data-cost="₹7,500" data-share="13.8%" d="M -67.357 43.163 A 80 80 0 0 1 -77.041 -21.556"></path>
+<path class="slice color-4" data-color="4" data-name="Load Balancer" data-cost="₹7,500" data-share="13.8%" d="M -76.475 -23.486 A 80 80 0 0 1 -33.359 -72.713"></path>
+<path class="slice color-5" data-color="5" data-name="Uptime Monitoring" data-cost="₹3,500" data-share="6.4%" d="M -31.521 -73.528 A 80 80 0 0 1 -2.010 -79.975"></path>
+</svg>
+<div class="donut-center">
+<span class="muted" id="center-name">Total</span>
+<strong id="center-cost">₹54,300</strong>
+<span class="muted" id="center-share">per month</span>
+</div>
+</div>
+<div>
+<button type="button" class="legend color-1" data-color="1" data-name="Virtual Machines" data-cost="₹21,600" data-share="39.8%" aria-pressed="false"><span class="dot"></span><span>Virtual Machines <small>High cost</small></span><span class="value">₹21,600</span><span class="value muted">39.8%</span></button>
+<button type="button" class="legend color-2" data-color="2" data-name="Managed PostgreSQL" data-cost="₹14,200" data-share="26.2%" aria-pressed="false"><span class="dot"></span><span>Managed PostgreSQL <small>High cost</small></span><span class="value">₹14,200</span><span class="value muted">26.2%</span></button>
+<button type="button" class="legend color-3" data-color="3" data-name="Object Storage" data-cost="₹7,500" data-share="13.8%" aria-pressed="false"><span class="dot"></span><span>Object Storage</span><span class="value">₹7,500</span><span class="value muted">13.8%</span></button>
+<button type="button" class="legend color-4" data-color="4" data-name="Load Balancer" data-cost="₹7,500" data-share="13.8%" aria-pressed="false"><span class="dot"></span><span>Load Balancer</span><span class="value">₹7,500</span><span class="value muted">13.8%</span></button>
+<button type="button" class="legend color-5" data-color="5" data-name="Uptime Monitoring" data-cost="₹3,500" data-share="6.4%" aria-pressed="false"><span class="dot"></span><span>Uptime Monitoring</span><span class="value">₹3,500</span><span class="value muted">6.4%</span></button>
+</div>
+</div>
+<p class="muted">Click a service to see only its recommendations.</p>
+</section>
+<section class="card ">
+<h2>Cost after savings</h2>
+<div id="budget" data-total="54300" data-budget="50000">
+<p class="number" id="after-cost">₹29,800</p>
+<p><strong id="after-difference">₹20,200 below the budget</strong>
+<span class="muted" id="after-count">with 8 of 8 savings applied</span></p>
+<div class="row"><span>Now</span><span class="track"><span class="bar" style="width:100.0%"></span><span class="limit" style="left:92.08%"></span></span><span class="value">₹54,300</span></div>
+<div id="after-row">
+<div class="row"><span>After savings</span><span class="track"><span class="bar" style="width:54.88%"></span><span class="limit" style="left:92.08%"></span></span><span class="value">₹29,800</span></div>
+</div>
+<p class="muted"><span class="limit-key"></span>Monthly budget: ₹50,000</p>
+</div>
+</section>
+<section class="card wide">
+<h2>Choose which savings to apply</h2>
+<p class="controls">
+<button type="button" data-select="all">Select all</button>
+<button type="button" data-select="low">Low risk only</button>
+<button type="button" data-select="none">Clear</button>
+</p>
+<div class="saving color-4"><div class="row"><span><input type="checkbox" checked autocomplete="off" aria-label="Apply Use Free Tier Load Balancer" data-service="Load Balancer" data-cost="7500" data-saving="7500" data-risk="medium"> <a href="#recommendation-2">2. Use Free Tier Load Balancer</a></span><span class="track"><span class="bar" style="width:100.0%"></span></span><span class="value">₹7,500</span></div>
+</div>
+<div class="saving color-1"><div class="row"><span><input type="checkbox" checked autocomplete="off" aria-label="Apply Right Size Virtual Machines" data-service="Virtual Machines" data-cost="21600" data-saving="6000" data-risk="low"> <a href="#recommendation-3">3. Right Size Virtual Machines</a></span><span class="track"><span class="bar" style="width:80.0%"></span></span><span class="value">₹6,000</span></div>
+</div>
+<div class="saving color-5"><div class="row"><span><input type="checkbox" checked autocomplete="off" aria-label="Apply Use Open Source Monitoring" data-service="Uptime Monitoring" data-cost="3500" data-saving="3500" data-risk="medium"> <a href="#recommendation-4">4. Use Open Source Monitoring</a></span><span class="track"><span class="bar" style="width:46.67%"></span></span><span class="value">₹3,500</span></div>
+</div>
+<div class="saving color-3"><div class="row"><span><input type="checkbox" checked autocomplete="off" aria-label="Apply Use Cost-Effective Storage" data-service="Object Storage" data-cost="7500" data-saving="2500" data-risk="low"> <a href="#recommendation-5">5. Use Cost-Effective Storage</a></span><span class="track"><span class="bar" style="width:33.33%"></span></span><span class="value">₹2,500</span></div>
+</div>
+<div class="saving color-2"><div class="row"><span><input type="checkbox" checked autocomplete="off" aria-label="Apply Optimize PostgreSQL" data-service="Managed PostgreSQL" data-cost="14200" data-saving="2000" data-risk="low"> <a href="#recommendation-1">1. Optimize PostgreSQL</a></span><span class="track"><span class="bar" style="width:26.67%"></span></span><span class="value">₹2,000</span></div>
+</div>
+<div class="saving color-3"><div class="row"><span><input type="checkbox" checked autocomplete="off" aria-label="Apply Use Azure Blob Storage for Images" data-service="Object Storage" data-cost="7500" data-saving="1000" data-risk="low"> <a href="#recommendation-6">6. Use Azure Blob Storage for Images</a></span><span class="track"><span class="bar" style="width:13.33%"></span></span><span class="value">₹1,000</span></div>
+</div>
+<div class="saving color-3"><div class="row"><span><input type="checkbox" checked autocomplete="off" aria-label="Apply Use AWS S3 for Images" data-service="Object Storage" data-cost="7500" data-saving="1000" data-risk="low"> <a href="#recommendation-7">7. Use AWS S3 for Images</a></span><span class="track"><span class="bar" style="width:13.33%"></span></span><span class="value">₹1,000</span></div>
+</div>
+<div class="saving color-3"><div class="row"><span><input type="checkbox" checked autocomplete="off" aria-label="Apply Use GCP Cloud Storage for Images" data-service="Object Storage" data-cost="7500" data-saving="1000" data-risk="low"> <a href="#recommendation-8">8. Use GCP Cloud Storage for Images</a></span><span class="track"><span class="bar" style="width:13.33%"></span></span><span class="value">₹1,000</span></div>
+</div>
+<p class="muted">Bar colors match the services above. Savings for one service count up to
+its full cost at most.</p>
+</section>
+</div>
+<section>
+<h2>Recommendations, largest saving first</h2>
+<p id="filter" hidden><span id="filter-text"></span>
+<button type="button" id="show-all">Show all</button></p>
+<div class="recommendations">
+<article id="recommendation-2" class="card color-4" data-color="4">
+<h3>2. Use Free Tier Load Balancer</h3>
+<p><strong>Save ₹7,500</strong> per month on
+<span class="dot"></span> Load Balancer,
+which costs ₹7,500 now.</p>
+<ul class="tags">
+<li>Free tier</li>
+<li>Effort: <strong>high</strong></li>
+<li>Risk: <strong>medium</strong></li>
+<li>AWS, Azure</li>
+</ul>
+<p>Replace paid load balancers with free tier alternatives, such as AWS ELB or Azure Load Balancer.</p>
+<ol><li>Identify load balancing requirements and constraints</li><li>Choose a suitable free tier load balancer</li><li>Configure and test the new load balancer</li></ol>
+</article>
+<article id="recommendation-3" class="card color-1" data-color="1">
+<h3>3. Right Size Virtual Machines</h3>
+<p><strong>Save ₹6,000</strong> per month on
+<span class="dot"></span> Virtual Machines,
+which costs ₹21,600 now.</p>
+<ul class="tags">
+<li>Right sizing</li>
+<li>Effort: <strong>medium</strong></li>
+<li>Risk: <strong>low</strong></li>
+<li>AWS, Azure, GCP</li>
+</ul>
+<p>Downsize or rights-size virtual machines to match workload requirements.</p>
+<ol><li>Analyze VM utilization and performance metrics</li><li>Identify underutilized or oversized VMs</li><li>Resize or downsize the identified VMs</li></ol>
+</article>
+<article id="recommendation-4" class="card color-5" data-color="5">
+<h3>4. Use Open Source Monitoring</h3>
+<p><strong>Save ₹3,500</strong> per month on
+<span class="dot"></span> Uptime Monitoring,
+which costs ₹3,500 now.</p>
+<ul class="tags">
+<li>Open source</li>
+<li>Effort: <strong>high</strong></li>
+<li>Risk: <strong>medium</strong></li>
+<li>AWS, Azure, GCP</li>
+</ul>
+<p>Replace paid uptime monitoring with open-source alternatives, such as Prometheus or Grafana.</p>
+<ol><li>Identify monitoring requirements and constraints</li><li>Choose a suitable open-source monitoring tool</li><li>Configure and test the new monitoring setup</li></ol>
+</article>
+<article id="recommendation-5" class="card color-3" data-color="3">
+<h3>5. Use Cost-Effective Storage</h3>
+<p><strong>Save ₹2,500</strong> per month on
+<span class="dot"></span> Object Storage,
+which costs ₹7,500 now.</p>
+<ul class="tags">
+<li>Cost effective storage</li>
+<li>Effort: <strong>medium</strong></li>
+<li>Risk: <strong>low</strong></li>
+<li>AWS, Azure</li>
+</ul>
+<p>Migrate object storage to cost-effective alternatives, such as AWS S3 or Azure Blob Storage.</p>
+<ol><li>Analyze object storage usage and costs</li><li>Identify suitable cost-effective storage options</li><li>Migrate data to the new storage solution</li></ol>
+</article>
+<article id="recommendation-1" class="card color-2" data-color="2">
+<h3>1. Optimize PostgreSQL</h3>
+<p><strong>Save ₹2,000</strong> per month on
+<span class="dot"></span> Managed PostgreSQL,
+which costs ₹14,200 now.</p>
+<ul class="tags">
+<li>Optimization</li>
+<li>Effort: <strong>medium</strong></li>
+<li>Risk: <strong>low</strong></li>
+<li>AWS, Azure, GCP</li>
+</ul>
+<p>Tune database configuration and optimize queries to reduce resource utilization.</p>
+<ol><li>Monitor PostgreSQL metrics for bottlenecks</li><li>Adjust database configuration parameters</li><li>Review query performance with EXPLAIN ANALYZE</li></ol>
+</article>
+<article id="recommendation-6" class="card color-3" data-color="3">
+<h3>6. Use Azure Blob Storage for Images</h3>
+<p><strong>Save ₹1,000</strong> per month on
+<span class="dot"></span> Object Storage,
+which costs ₹7,500 now.</p>
+<ul class="tags">
+<li>Alternative provider</li>
+<li>Effort: <strong>medium</strong></li>
+<li>Risk: <strong>low</strong></li>
+<li>Azure</li>
+</ul>
+<p>Migrate images to Azure Blob Storage, which offers competitive pricing and features.</p>
+<ol><li>Identify image storage requirements and constraints</li><li>Choose Azure Blob Storage as the new image storage solution</li><li>Configure and test the new image storage setup</li></ol>
+</article>
+<article id="recommendation-7" class="card color-3" data-color="3">
+<h3>7. Use AWS S3 for Images</h3>
+<p><strong>Save ₹1,000</strong> per month on
+<span class="dot"></span> Object Storage,
+which costs ₹7,500 now.</p>
+<ul class="tags">
+<li>Alternative provider</li>
+<li>Effort: <strong>medium</strong></li>
+<li>Risk: <strong>low</strong></li>
+<li>AWS</li>
+</ul>
+<p>Migrate images to AWS S3, which offers competitive pricing and features.</p>
+<ol><li>Identify image storage requirements and constraints</li><li>Choose AWS S3 as the new image storage solution</li><li>Configure and test the new image storage setup</li></ol>
+</article>
+<article id="recommendation-8" class="card color-3" data-color="3">
+<h3>8. Use GCP Cloud Storage for Images</h3>
+<p><strong>Save ₹1,000</strong> per month on
+<span class="dot"></span> Object Storage,
+which costs ₹7,500 now.</p>
+<ul class="tags">
+<li>Alternative provider</li>
+<li>Effort: <strong>medium</strong></li>
+<li>Risk: <strong>low</strong></li>
+<li>GCP</li>
+</ul>
+<p>Migrate images to GCP Cloud Storage, which offers competitive pricing and features.</p>
+<ol><li>Identify image storage requirements and constraints</li><li>Choose GCP Cloud Storage as the new image storage solution</li><li>Configure and test the new image storage setup</li></ol>
+</article>
+</div>
+</section>
+<details class="card">
+<summary>Show all 15 billing records</summary>
+<div class="scroll">
+<table>
+<thead><tr><th>Service</th><th>Purpose</th><th>Category</th><th>Region</th>
+<th class="value">Usage</th><th class="value">Cost</th></tr></thead>
+<tbody>
+<tr><td>Virtual Machines</td><td>Background worker</td><td>compute</td><td>ap-south-1</td><td class="value">480 hours</td><td class="value">₹8,400</td></tr>
+<tr><td>Managed PostgreSQL</td><td>Database backups</td><td>database</td><td>ap-south-1</td><td class="value">720 hours</td><td class="value">₹7,000</td></tr>
+<tr><td>Virtual Machines</td><td>Background worker</td><td>compute</td><td>ap-south-1</td><td class="value">720 hours</td><td class="value">₹5,400</td></tr>
+<tr><td>Virtual Machines</td><td>Background worker</td><td>compute</td><td>ap-south-1</td><td class="value">480 hours</td><td class="value">₹4,200</td></tr>
+<tr><td>Managed PostgreSQL</td><td>Read replica</td><td>database</td><td>ap-south-1</td><td class="value">480 hours</td><td class="value">₹4,200</td></tr>
+<tr><td>Virtual Machines</td><td>API server</td><td>compute</td><td>ap-south-1</td><td class="value">720 hours</td><td class="value">₹3,600</td></tr>
+<tr><td>Object Storage</td><td>Logs</td><td>storage</td><td>ap-south-1</td><td class="value">50 GB</td><td class="value">₹3,500</td></tr>
+<tr><td>Load Balancer</td><td>Data transfer</td><td>networking</td><td>ap-south-1</td><td class="value">1,000 GB</td><td class="value">₹3,500</td></tr>
+<tr><td>Managed PostgreSQL</td><td>Primary database</td><td>database</td><td>ap-south-1</td><td class="value">720 hours</td><td class="value">₹3,000</td></tr>
+<tr><td>Object Storage</td><td>Data transfer</td><td>storage</td><td>ap-south-1</td><td class="value">1,000 GB</td><td class="value">₹2,500</td></tr>
+<tr><td>Load Balancer</td><td>Background worker load balancing</td><td>networking</td><td>ap-south-1</td><td class="value">480 hours</td><td class="value">₹2,500</td></tr>
+<tr><td>Uptime Monitoring</td><td>Background worker monitoring</td><td>monitoring</td><td>ap-south-1</td><td class="value">480 hours</td><td class="value">₹2,450</td></tr>
+<tr><td>Object Storage</td><td>Image files</td><td>storage</td><td>ap-south-1</td><td class="value">100 GB</td><td class="value">₹1,500</td></tr>
+<tr><td>Load Balancer</td><td>API server load balancing</td><td>networking</td><td>ap-south-1</td><td class="value">720 hours</td><td class="value">₹1,500</td></tr>
+<tr><td>Uptime Monitoring</td><td>API server monitoring</td><td>monitoring</td><td>ap-south-1</td><td class="value">720 hours</td><td class="value">₹1,050</td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</main>
+<script>
+// Makes the dashboard interactive. html_report.py copies this into the page and
+// puts the numbers it needs in data-... attributes.
+
+const find = (selector) => document.querySelector(selector);
+const findAll = (selector) => [...document.querySelectorAll(selector)];
+
+// ---- Donut chart: hover shows one service, click filters the recommendations ----
+
+const parts = findAll(".slice, .legend"); // Both carry the same data attributes.
+const total = {
+  name: "Total",
+  cost: find("#center-cost").textContent,
+  share: "per month",
+};
+let selected = null; // Color number of the clicked service.
+
+function highlight(part) {
+  const data = part ? part.dataset : total;
+  find("#center-name").textContent = data.name;
+  find("#center-cost").textContent = data.cost;
+  find("#center-share").textContent = data.share;
+  for (const other of parts) {
+    const isSame = part && other.dataset.color === part.dataset.color;
+    other.classList.toggle("active", Boolean(isSame));
+    other.classList.toggle("faded", Boolean(part) && !isSame);
+  }
+}
+
+function showSelected() {
+  highlight(parts.find((part) => part.dataset.color === selected));
+}
+
+function select(color) {
+  selected = color === selected ? null : color; // A second click clears the filter.
+  let visible = 0;
+  for (const card of findAll("article")) {
+    card.hidden = selected !== null && card.dataset.color !== selected;
+    if (!card.hidden) visible += 1;
+  }
+  for (const button of findAll(".legend")) {
+    button.setAttribute("aria-pressed", button.dataset.color === selected);
+  }
+  showSelected();
+  find("#filter").hidden = selected === null;
+  if (selected !== null) {
+    find("#filter-text").textContent = `${visible} for ${find(".legend.active").dataset.name}`;
+  }
+}
+
+for (const part of parts) {
+  part.addEventListener("mouseenter", () => highlight(part));
+  part.addEventListener("mouseleave", showSelected);
+  part.addEventListener("focus", () => highlight(part));
+  part.addEventListener("blur", showSelected);
+  part.addEventListener("click", () => select(part.dataset.color));
+}
+find("#show-all").addEventListener("click", () => select(null));
+
+// ---- Savings: ticking a box recalculates the cost after savings ----
+
+const boxes = findAll(".saving input");
+
+function rupees(amount) {
+  const digits = Number.isInteger(amount) ? 0 : 2;
+  return "₹" + amount.toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+function updateCost() {
+  // Add up the savings per service, at most the full cost of that service.
+  const savings = new Map();
+  for (const box of boxes) {
+    box.closest(".saving").classList.toggle("off", !box.checked);
+    if (!box.checked) continue;
+    const { service, cost, saving } = box.dataset;
+    const sum = (savings.get(service) || 0) + Number(saving);
+    savings.set(service, Math.min(sum, Number(cost)));
+  }
+  const saved = [...savings.values()].reduce((sum, amount) => sum + amount, 0);
+
+  const now = Number(find("#budget").dataset.total);
+  const budget = Number(find("#budget").dataset.budget);
+  const round = (amount) => Math.round(amount * 100) / 100;
+  const after = round(now - saved);
+  const difference = round(Math.abs(budget - after));
+  const count = boxes.filter((box) => box.checked).length;
+
+  find("#after-cost").textContent = rupees(after);
+  find("#after-difference").textContent =
+    `${rupees(difference)} ${after <= budget ? "below" : "above"} the budget`;
+  find("#after-count").textContent = `with ${count} of ${boxes.length} savings applied`;
+  find("#after-row .bar").style.width = `${(after / Math.max(now, budget)) * 100}%`;
+  find("#after-row .value").textContent = rupees(after);
+}
+
+for (const box of boxes) {
+  box.addEventListener("change", updateCost);
+}
+for (const button of findAll("[data-select]")) {
+  button.addEventListener("click", () => {
+    const choice = button.dataset.select;
+    for (const box of boxes) {
+      box.checked = choice === "all" || (choice === "low" && box.dataset.risk === "low");
+    }
+    updateCost();
+  });
+}
+
+// A link to a recommendation must also work while that recommendation is filtered out.
+for (const link of findAll(".saving a")) {
+  link.addEventListener("click", () => {
+    if (find(link.getAttribute("href")).hidden) select(null);
+  });
+}
+</script>
+</body>
+</html>

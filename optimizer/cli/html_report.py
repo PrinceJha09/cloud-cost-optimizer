@@ -4,11 +4,18 @@ Text from the LLM or the user always goes through escape(), so that characters
 such as < and & are shown as text instead of being read as HTML.
 """
 
+import math
 from html import escape
 from pathlib import Path
 from typing import Any
 
 CSS_FILE = Path(__file__).with_name("html_report.css")
+JS_FILE = Path(__file__).with_name("html_report.js")
+
+# The donut shows the most expensive services in their own color and puts the
+# rest together as "Other", because more colors are hard to tell apart.
+OWN_COLORS = 7
+OTHER = OWN_COLORS + 1
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -23,6 +30,8 @@ PAGE = """<!DOCTYPE html>
 <main>
 {content}
 </main>
+<script>
+{js}</script>
 </body>
 </html>
 """
@@ -38,22 +47,30 @@ def format_html(
         key=lambda pair: pair[1]["potential_savings"],
         reverse=True,
     )
+    colors = _service_colors(report["analysis"]["service_costs"])
     sections = [
         _header(profile, billing),
         _kpi_cards(report),
         '<div class="charts">',
+        _service_donut(report["analysis"], colors),
         _budget_chart(report),
-        _service_chart(report["analysis"]),
-        _savings_chart(recommendations),
+        _savings_chart(recommendations, colors),
         "</div>",
-        _recommendations(recommendations),
+        _recommendations(recommendations, colors),
         _billing_table(billing),
     ]
     return PAGE.format(
         title=escape(profile["name"]),
         css=CSS_FILE.read_text(encoding="utf-8"),
+        js=JS_FILE.read_text(encoding="utf-8"),
         content="\n".join(sections),
     )
+
+
+def _service_colors(service_costs: dict[str, float]) -> dict[str, int]:
+    """Give each service a color number, 1 for the most expensive one."""
+    names = sorted(service_costs, key=lambda name: service_costs[name], reverse=True)
+    return {name: min(position, OTHER) for position, name in enumerate(names, start=1)}
 
 
 def _header(profile: dict[str, Any], billing: list[dict[str, Any]]) -> str:
@@ -102,47 +119,114 @@ def _variance(variance: float) -> str:
     return f"Cost is {_inr(abs(variance))} {'above' if variance > 0 else 'below'} it"
 
 
+def _service_donut(analysis: dict[str, Any], colors: dict[str, int]) -> str:
+    """A donut chart. html_report.js shows details on hover and filters on click."""
+    total = analysis["total_monthly_cost"]
+    slices: dict[int, float] = {}
+    for name, cost in analysis["service_costs"].items():
+        slices[colors[name]] = slices.get(colors[name], 0) + cost
+    names = {color: name for name, color in colors.items() if color != OTHER}
+    names[OTHER] = "Other services"
+
+    paths = legend = ""
+    start = 0.0
+    for color, cost in sorted(slices.items()):
+        name = escape(names[color])
+        share = cost / total if total else 0
+        data = (
+            f'data-color="{color}" data-name="{name}" data-cost="{_inr(cost)}" '
+            f'data-share="{share:.1%}"'
+        )
+        paths += f'<path class="slice color-{color}" {data} d="{_arc(start, share)}"></path>\n'
+        is_high = names[color] in analysis["high_cost_services"]
+        marker = " <small>High cost</small>" if is_high else ""
+        legend += (
+            f'<button type="button" class="legend color-{color}" {data} aria-pressed="false">'
+            f'<span class="dot"></span><span>{name}{marker}</span>'
+            f'<span class="value">{_inr(cost)}</span>'
+            f'<span class="value muted">{share:.1%}</span></button>\n'
+        )
+        start += share
+    return _chart(
+        "Monthly cost by service",
+        f"""<div class="donut-layout">
+<div class="donut">
+<svg viewBox="-100 -100 200 200" aria-hidden="true">
+{paths}</svg>
+<div class="donut-center">
+<span class="muted" id="center-name">Total</span>
+<strong id="center-cost">{_inr(total)}</strong>
+<span class="muted" id="center-share">per month</span>
+</div>
+</div>
+<div>
+{legend}</div>
+</div>
+<p class="muted">Click a service to see only its recommendations.</p>""",
+    )
+
+
+def _arc(start: float, share: float) -> str:
+    """SVG path of one donut slice. start and share are parts of a full circle."""
+    radius = 80
+    end = start + max(share - 0.004, 0.001)  # Leave a small gap before the next slice.
+    points = []
+    for position in (start, end):
+        angle = 2 * math.pi * position - math.pi / 2  # Start at the top.
+        points.append(f"{radius * math.cos(angle):.3f} {radius * math.sin(angle):.3f}")
+    large = 1 if share > 0.5 else 0
+    return f"M {points[0]} A {radius} {radius} 0 {large} 1 {points[1]}"
+
+
 def _budget_chart(report: dict[str, Any]) -> str:
-    """Compare the cost now and after all savings with the budget line."""
+    """Compare the cost now and after savings. html_report.js updates it."""
     analysis = report["analysis"]
     total, budget = analysis["total_monthly_cost"], analysis["budget"]
-    after = total - report["summary"]["total_potential_savings"]
+    after = round(total - report["summary"]["total_potential_savings"], 2)
+    count = len(report["recommendations"])
     largest = max(total, budget)
     line = f'<span class="limit" style="left:{_percent(budget, largest)}%"></span>'
-    rows = _bar("Now", total, largest, line) + _bar("After all savings", after, largest, line)
-    note = f'<p class="muted"><span class="limit-key"></span>Monthly budget: {_inr(budget)}</p>'
-    if after <= budget:
-        result = f"{_inr(round(budget - after, 2))} below the budget"
-    else:
-        result = f"still {_inr(round(after - budget, 2))} above the budget"
-    note += f"<p>With every saving applied, the cost would be {result}.</p>"
-    return _chart("Cost compared with the budget", rows + note)
+    difference = f"{_inr(abs(budget - after))} {'below' if after <= budget else 'above'} the budget"
+    return _chart(
+        "Cost after savings",
+        f"""<div id="budget" data-total="{total}" data-budget="{budget}">
+<p class="number" id="after-cost">{_inr(after)}</p>
+<p><strong id="after-difference">{difference}</strong>
+<span class="muted" id="after-count">with {count} of {count} savings applied</span></p>
+{_bar("Now", total, largest, line)}<div id="after-row">
+{_bar("After savings", after, largest, line)}</div>
+<p class="muted"><span class="limit-key"></span>Monthly budget: {_inr(budget)}</p>
+</div>""",
+    )
 
 
-def _service_chart(analysis: dict[str, Any]) -> str:
-    costs = sorted(analysis["service_costs"].items(), key=lambda pair: pair[1], reverse=True)
-    rows = ""
-    for name, cost in costs:
-        marker = " <small>High cost</small>" if name in analysis["high_cost_services"] else ""
-        rows += _bar(escape(name) + marker, cost, costs[0][1])
-    return _chart("Monthly cost by service", rows)
-
-
-def _savings_chart(recommendations: list[tuple[int, dict[str, Any]]]) -> str:
+def _savings_chart(
+    recommendations: list[tuple[int, dict[str, Any]]], colors: dict[str, int]
+) -> str:
+    """Bars with a checkbox each, to try out which savings to apply."""
     largest = recommendations[0][1]["potential_savings"]
-    rows = "".join(
-        _bar(
-            f'<a href="#recommendation-{number}">{number}. {escape(item["title"])}</a>',
-            item["potential_savings"],
-            largest,
+    rows = ""
+    for number, item in recommendations:
+        title = escape(item["title"])
+        checkbox = (
+            f'<input type="checkbox" checked autocomplete="off" aria-label="Apply {title}" '
+            f'data-service="{escape(item["service"])}" data-cost="{item["current_cost"]}" '
+            f'data-saving="{item["potential_savings"]}" data-risk="{item["risk_level"]}"> '
         )
-        for number, item in recommendations
+        link = f'<a href="#recommendation-{number}">{number}. {title}</a>'
+        bar = _bar(checkbox + link, item["potential_savings"], largest)
+        rows += f'<div class="saving color-{colors[item["service"]]}">{bar}</div>\n'
+    return _chart(
+        "Choose which savings to apply",
+        f"""<p class="controls">
+<button type="button" data-select="all">Select all</button>
+<button type="button" data-select="low">Low risk only</button>
+<button type="button" data-select="none">Clear</button>
+</p>
+{rows}<p class="muted">Bar colors match the services above. Savings for one service count up to
+its full cost at most.</p>""",
+        "wide",
     )
-    note = (
-        '<p class="muted">Savings for the same service can overlap, so these can add up to '
-        "more than the total above.</p>"
-    )
-    return _chart("Monthly savings by recommendation", rows + note, "wide")
 
 
 def _chart(title: str, content: str, extra_class: str = "") -> str:
@@ -158,21 +242,28 @@ def _bar(label: str, value: float, largest: float, extra: str = "") -> str:
     )
 
 
-def _recommendations(recommendations: list[tuple[int, dict[str, Any]]]) -> str:
-    cards = "\n".join(_recommendation(number, item) for number, item in recommendations)
+def _recommendations(
+    recommendations: list[tuple[int, dict[str, Any]]], colors: dict[str, int]
+) -> str:
+    cards = "\n".join(
+        _recommendation(number, item, colors[item["service"]]) for number, item in recommendations
+    )
     return f"""<section>
 <h2>Recommendations, largest saving first</h2>
+<p id="filter" hidden><span id="filter-text"></span>
+<button type="button" id="show-all">Show all</button></p>
 <div class="recommendations">
 {cards}
 </div>
 </section>"""
 
 
-def _recommendation(number: int, item: dict[str, Any]) -> str:
+def _recommendation(number: int, item: dict[str, Any], color: int) -> str:
     steps = "".join(f"<li>{escape(step)}</li>" for step in item["steps"])
-    return f"""<article class="card" id="recommendation-{number}">
+    return f"""<article id="recommendation-{number}" class="card color-{color}" data-color="{color}">
 <h3>{number}. {escape(item["title"])}</h3>
-<p><strong>Save {_inr(item["potential_savings"])}</strong> per month on {escape(item["service"])},
+<p><strong>Save {_inr(item["potential_savings"])}</strong> per month on
+<span class="dot"></span> {escape(item["service"])},
 which costs {_inr(item["current_cost"])} now.</p>
 <ul class="tags">
 <li>{escape(item["recommendation_type"].replace("_", " ").capitalize())}</li>

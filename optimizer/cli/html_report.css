@@ -10,6 +10,14 @@
   --bar: #257de0;
   --over: #b42526;
   --within: #006c10;
+  --color-1: #257de0;
+  --color-2: #f47230;
+  --color-3: #00b894;
+  --color-4: #f2a600;
+  --color-5: #ee7fac;
+  --color-6: #008a17;
+  --color-7: #6a4ce2;
+  --color-8: #8c8c8c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +30,14 @@
     --bar: #338ced;
     --over: #f28384;
     --within: #53c556;
+    --color-1: #338ced;
+    --color-2: #e76624;
+    --color-3: #00a888;
+    --color-4: #d28e05;
+    --color-5: #e24d8b;
+    --color-6: #0aac23;
+    --color-7: #9887ef;
+    --color-8: #7d7d7d;
   }
 }
 
@@ -67,6 +83,76 @@ small, .muted { color: var(--muted); font-size: 13px; }
 .tags li { padding: 2px 10px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
 ol { margin: 8px 0 0; padding-left: 20px; }
 
+/* One color per service, used in every chart. 8 is "Other services". */
+.color-1 { --bar: var(--color-1); }
+.color-2 { --bar: var(--color-2); }
+.color-3 { --bar: var(--color-3); }
+.color-4 { --bar: var(--color-4); }
+.color-5 { --bar: var(--color-5); }
+.color-6 { --bar: var(--color-6); }
+.color-7 { --bar: var(--color-7); }
+.color-8 { --bar: var(--color-8); }
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--bar);
+}
+
+/* Donut chart and its legend */
+.donut-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+.donut-layout > :last-child { flex: 1 1 230px; }
+.donut { position: relative; width: 210px; margin: 0 auto; }
+.donut svg { display: block; overflow: visible; }
+.slice {
+  fill: none;
+  stroke: var(--bar);
+  stroke-width: 32;
+  cursor: pointer;
+  transition: stroke-width 0.15s, opacity 0.15s;
+}
+.slice.active { stroke-width: 39; }
+.slice.faded, .legend.faded { opacity: 0.35; }
+.donut-center {
+  position: absolute;
+  inset: 24%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.donut-center strong { font-size: 21px; }
+
+button {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+button:hover { background: var(--page); }
+.legend {
+  display: grid;
+  grid-template-columns: 11px 1fr auto 48px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  border-color: transparent;
+  font-size: 14px;
+  text-align: left;
+}
+.legend small { display: block; }
+.legend[aria-pressed="true"] { border-color: var(--bar); }
+
 /* Bar charts: label, bar, value */
 .row {
   display: grid;
@@ -75,10 +161,12 @@ ol { margin: 8px 0 0; padding-left: 20px; }
   align-items: center;
   min-height: 40px;
 }
-.row small { display: block; }
+#budget { --bar: var(--muted); }
+.saving.off { opacity: 0.4; }
+input { accent-color: var(--bar); width: 16px; height: 16px; vertical-align: -3px; }
 .row > span:first-child { padding: 4px 0; }
 .track { position: relative; align-self: stretch; display: flex; align-items: center; }
-.bar { height: 18px; border-radius: 0 4px 4px 0; background: var(--bar); }
+.bar { height: 18px; border-radius: 0 4px 4px 0; background: var(--bar); transition: width 0.3s; }
 .limit { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--text); }
 .limit-key {
   display: inline-block;
@@ -102,5 +190,10 @@ th.value, td.value { text-align: right; white-space: nowrap; }
 
 @media print {
   .card { break-inside: avoid; }
-  .bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  button:not(.legend) { display: none; }
+  .bar, .dot { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
 }

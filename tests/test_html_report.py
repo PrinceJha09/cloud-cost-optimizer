@@ -58,8 +58,16 @@ def test_text_is_escaped(report, profile, billing):
     profile["name"] = "<script>alert(1)</script>"
     report["recommendations"][0]["title"] = "<b>Cheaper & faster</b>"
     page = format_html(report, profile, billing)
-    assert "<script>" not in page
+    assert "<script>alert" not in page
     assert "&lt;b&gt;Cheaper &amp; faster&lt;/b&gt;" in page
+
+
+def test_only_the_most_expensive_services_get_their_own_slice(report, profile, billing):
+    costs = {f"Service {number}": 1000 - number for number in range(10)}
+    report["analysis"]["service_costs"].update(costs)
+    page = format_html(report, profile, billing)
+    assert page.count("<path") == 8
+    assert "Other services" in page
 
 
 def test_menu_exports_the_dashboard(monkeypatch, tmp_path):

@@ -107,7 +107,8 @@ END
 ## HTML dashboard
 
 Option 4 creates one HTML file that opens in any browser and works offline. It shows the key
-figures, cost and savings charts, every recommendation and the billing records.
+figures, a cost chart, every recommendation and the billing records. Click a service in the chart to
+see only its recommendations, and tick savings on or off to see the new monthly cost.
 
 ![HTML dashboard for the sample project](docs/dashboard.png)
 
@@ -146,6 +147,7 @@ cloud-cost-optimizer/
 │   │   ├── menu.py              Menu and user input
 │   │   ├── html_report.py       Formats the report as an HTML dashboard
 │   │   ├── html_report.css      Styles of the dashboard
+│   │   ├── html_report.js       Makes the dashboard interactive
 │   │   └── report_view.py       Formats the report as text
 │   ├── steps/                   The three analysis steps
 │   │   ├── pipeline.py          Runs the steps in order and saves the files
