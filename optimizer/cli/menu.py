@@ -6,6 +6,7 @@ from pathlib import Path
 from ..common import config, storage
 from ..common.errors import OptimizerError
 from ..steps import pipeline
+from .html_report import format_html
 from .report_view import format_report, format_summary
 
 MENU = """
@@ -50,18 +51,23 @@ def view_recommendations() -> None:
 
 
 def export_report() -> None:
-    """Save the report where the user wants it: .json as data, otherwise as text."""
+    """Save the report as an HTML dashboard, readable text or JSON data."""
     report = pipeline.load_report()
-    default = config.DATA_DIR / "cost_optimization_report.txt"
-    print("Enter a file path ending in .txt or .json.")
+    default = config.DATA_DIR / "cost_optimization_report.html"
+    print("Enter a file path ending in .html, .txt or .json.")
     answer = input(f"Path [{default}]: ").strip().strip('"')
     path = Path(answer).expanduser() if answer else default
-    if path.suffix.lower() == ".json":
-        storage.write_json(path, report)
-    elif path.suffix.lower() == ".txt":
+    file_type = path.suffix.lower()
+    if file_type == ".html":
+        profile = storage.read_json(config.PROFILE_FILE)
+        billing = storage.read_json(config.BILLING_FILE)
+        storage.write_text(path, format_html(report, profile, billing))
+    elif file_type == ".txt":
         storage.write_text(path, format_report(report))
+    elif file_type == ".json":
+        storage.write_json(path, report)
     else:
-        raise OptimizerError("The file name must end in .txt or .json.")
+        raise OptimizerError("The file name must end in .html, .txt or .json.")
     print(f"Report exported to {path.resolve()}")
 
 

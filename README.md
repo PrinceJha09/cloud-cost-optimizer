@@ -92,7 +92,7 @@ python cost_optimizer.py
    line to finish.
 2. Choose **2** to run all three steps.
 3. Choose **3** to read the report.
-4. Choose **4** to export it. A path ending in `.txt` gives a readable report and `.json` gives the data.
+4. 4. Choose **4** to export it. Press Enter for the HTML dashboard, or enter a path ending in `.html`, `.txt` (readable text) or `.json` (data).
 
 Example description:
 
@@ -103,6 +103,14 @@ Tech stack: Node.js backend, PostgreSQL database, object storage for images, mon
 Non-functional requirements: scalability, cost efficiency, uptime monitoring.
 END
 ```
+
+## HTML dashboard
+
+Option 4 creates one HTML file that opens in any browser and works offline. It shows the key
+figures, cost and savings charts, every recommendation and the billing records.
+
+![HTML dashboard for the sample project](docs/dashboard.png)
+
 
 ## Files it creates
 
@@ -136,6 +144,8 @@ cloud-cost-optimizer/
 ├── optimizer/
 │   ├── cli/                     What the user sees
 │   │   ├── menu.py              Menu and user input
+│   │   ├── html_report.py       Formats the report as an HTML dashboard
+│   │   ├── html_report.css      Styles of the dashboard
 │   │   └── report_view.py       Formats the report as text
 │   ├── steps/                   The three analysis steps
 │   │   ├── pipeline.py          Runs the steps in order and saves the files
@@ -150,7 +160,10 @@ cloud-cost-optimizer/
 │       ├── storage.py           Reads and writes files
 │       └── errors.py            The error type shown to the user
 ├── tests/
-│   └── test_cost_analyzer.py    Tests for the cost calculations
+│   ├── test_cost_analyzer.py    Tests for the cost calculations
+│   └── test_html_report.py      Tests for the HTML dashboard
+├── docs/
+│   └── dashboard.png            Screenshot used in this README
 ├── samples/                     Example input and output files
 ├── .env.example                 Template for your settings
 ├── pytest.ini                   Test settings
@@ -178,8 +191,8 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The tests cover the cost totals, the budget comparison and the savings cap. They need no API key
-and make no LLM calls.
+The tests cover the cost totals, the budget comparison, the savings cap and the HTML dashboard.
+They need no API key and make no LLM calls.
 
 ## Troubleshooting
 
