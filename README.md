@@ -162,7 +162,12 @@ cloud-cost-optimizer/
 │       ├── storage.py           Reads and writes files
 │       └── errors.py            The error type shown to the user
 ├── tests/
+│   ├── conftest.py              Fake LLM used by all tests
+│   ├── test_profile_extractor.py  Tests for step 1
+│   ├── test_billing_generator.py  Tests for step 2
 │   ├── test_cost_analyzer.py    Tests for the cost calculations
+│   ├── test_recommendations.py  Tests for the recommendation checks
+│   ├── test_full_run.py         Tests from the menu to the JSON files
 │   └── test_html_report.py      Tests for the HTML dashboard
 ├── docs/
 │   └── dashboard.png            Screenshot used in this README
@@ -184,7 +189,9 @@ Details worth knowing:
 - Savings can overlap, so the total counts at most the full cost of each service.
 - Billing is synthetic. The prices are estimates by the LLM, not real quotes.
 
-## Run the tests
+## Testing
+
+### Automated tests
 
 With the virtual environment active:
 
@@ -193,8 +200,29 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The tests cover the cost totals, the budget comparison, the savings cap and the HTML dashboard.
-They need no API key and make no LLM calls.
+A fake LLM gives prepared replies, so the tests need no API key, make no LLM calls and give the same
+result every time.
+
+| Requirement | Test file |
+| --- | --- |
+| Profile: a missing budget or an invalid LLM reply gives a clear error | `test_profile_extractor.py` |
+| Billing: 12-20 records across compute, database, storage, networking and monitoring | `test_billing_generator.py` |
+| Costs: totals per service, budget comparison and savings cap | `test_cost_analyzer.py` |
+| Recommendations: 6-10, covering AWS, Azure, GCP and an open-source or free-tier option | `test_recommendations.py` |
+| Full run: from the description in the menu to the three JSON files | `test_full_run.py` |
+| HTML dashboard and its export | `test_html_report.py` |
+
+### Manual runs with the real LLM
+
+The automated tests cannot show how good the answers of a real LLM are. To check that, add your API
+key to `.env`, run `python cost_optimizer.py` and try these descriptions with options 1, 2 and 3:
+
+| Description | What to check |
+| --- | --- |
+| Food delivery app for 10,000 users per month. Budget: ₹50,000 per month. Node.js, PostgreSQL, object storage for images, monitoring. | The profile has the right budget and technologies. The bill uses generic service names. |
+| Online learning platform with video lessons, hosted on AWS. Budget: ₹80,000 per month. React, Django, MySQL. | The bill uses AWS service names and fits the project. The recommendations make sense for it. |
+| Photo sharing app with a React frontend and a Python backend. (no budget) | The tool says that no monthly budget was found. |
+
 
 ## Troubleshooting
 
@@ -210,7 +238,7 @@ They need no API key and make no LLM calls.
 ## Tools Used
 
 - **Python 3.12**, **`huggingface_hub`**, **`python-dotenv`** — Core application runtime, Hugging Face client for LLM integration, and environment variable management.
-- **`pytest`**: automated tests for the cost calculations.
+- **`pytest`**: automated tests for all project requirements.
 - **Groq API** (`openai/gpt-oss-20b`) — Default LLM for AI-powered profile analysis, cloud cost estimation, and optimization recommendations.
 - **Meta Llama 3.1 8B Instruct** — Used to generate the sample profile, billing and report in `samples/`.
 - **Claude (Anthropic AI Assistant)** — Used as a coding assistant at various stages of development for debugging, prompt refinements, implementation approaches, and improving code quality and documentation.
