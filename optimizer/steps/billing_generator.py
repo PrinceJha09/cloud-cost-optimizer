@@ -89,12 +89,12 @@ def generate_billing(profile: dict[str, Any]) -> list[dict[str, Any]]:
             for category, (count, share) in CATEGORY_PLAN.items()
         ),
     )
-    records = ask_for_json(prompt).get("records")
-    _check_billing(records, month, budget)
-    return records
+    return ask_for_json(
+        prompt, lambda reply: _check_billing(reply.get("records"), month, budget)
+    )
 
 
-def _check_billing(records: Any, month: str, budget: float) -> None:
+def _check_billing(records: Any, month: str, budget: float) -> list[dict[str, Any]]:
     require(isinstance(records, list), "there is no list of billing records.")
     require(
         MIN_RECORDS <= len(records) <= MAX_RECORDS,
@@ -117,3 +117,5 @@ def _check_billing(records: Any, month: str, budget: float) -> None:
         budget * MIN_BUDGET_RATIO <= total <= budget * MAX_BUDGET_RATIO,
         f"the bill of {total:,.0f} INR is unrealistic for a {budget:,.0f} INR budget.",
     )
+
+    return records

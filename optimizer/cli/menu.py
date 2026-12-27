@@ -39,7 +39,7 @@ def enter_description() -> None:
 
 
 def run_analysis() -> None:
-    print("This makes three LLM calls and can take a few minutes.")
+    print("This makes at least three LLM calls and can take a few minutes.")
     report = pipeline.run_pipeline()
     print()
     print(format_summary(report))

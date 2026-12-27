@@ -3,15 +3,20 @@
 import json
 import math
 import time
+from collections.abc import Callable
 from typing import Any
 
 from huggingface_hub import InferenceClient
 from huggingface_hub.errors import HfHubHTTPError, InferenceTimeoutError
 
 from ..common import config
-from ..common.errors import OptimizerError
+from ..common.errors import InvalidReplyError, OptimizerError
 
 MAX_TOKENS = 4096
+
+
+# How many times an unusable reply is requested again.
+MAX_RETRIES = 2
 
 # On a per-minute rate limit the API says how long to wait. Longer waits mean
 # that a daily limit was reached, so waiting would not help.
@@ -24,6 +29,20 @@ SYSTEM_PROMPT = (
     "no explanations, no markdown, no comments, no trailing commas."
 )
 
+# Added to the end of the original prompt when a reply was not usable.
+STRICTER_INSTRUCTIONS = """
+
+IMPORTANT: Your previous reply was rejected for this reason:
+{problem}
+
+Write the complete answer again and fix this problem. Follow these rules strictly:
+- Reply with one JSON object only. It starts with {{ and ends with }}.
+- Include every field listed above, with exactly the same field names and value types.
+- Keep to every number, range and list of allowed values given above.
+- Keep all texts short, so that the reply is not cut off.
+"""
+
+
 HTTP_ERROR_HINTS = {
     401: "The API key was rejected. Check LLM_API_KEY in your .env file.",
     402: "Your account has no credits left.",
@@ -33,12 +52,21 @@ HTTP_ERROR_HINTS = {
 }
 
 
-def ask_for_json(prompt: str) -> dict[str, Any]:
-    """Send one prompt and return the JSON object in the reply.
+def ask_for_json(prompt: str, check: Callable[[dict[str, Any]], Any]) -> Any:
+    """Send the prompt and return what check() returns for the JSON in the reply.
 
-    Raises OptimizerError if the call fails or the reply is not a JSON object.
+    An unusable reply is requested again with stricter instructions. Other
+    problems, such as a wrong API key, raise OptimizerError straight away.
     """
-    return parse_json_reply(_send(prompt))
+    request = prompt
+    for retry in range(1, MAX_RETRIES + 1):
+        try:
+            return check(parse_json_reply(_send(request)))
+        except InvalidReplyError as error:
+            print(f"      {error}")
+            print(f"      Retrying with stricter instructions ({retry} of {MAX_RETRIES})...")
+            request = prompt + STRICTER_INSTRUCTIONS.format(problem=error)
+    return check(parse_json_reply(_send(request)))
 
 
 def _send(prompt: str) -> str:
@@ -80,10 +108,10 @@ def _send(prompt: str) -> str:
         raise OptimizerError(f"Could not reach the LLM: {error}") from error
 
     if not response.choices:
-        raise OptimizerError("The LLM returned an empty response.")
+        raise InvalidReplyError("The LLM returned an empty response.")
     choice = response.choices[0]
     if choice.finish_reason == "length":
-        raise OptimizerError("The LLM reply was cut off before it was complete.")
+        raise InvalidReplyError("The LLM reply was cut off before it was complete.")
     return choice.message.content or ""
 
 
@@ -124,10 +152,10 @@ def parse_json_reply(reply: str) -> dict[str, Any]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
-        raise OptimizerError(
+        raise InvalidReplyError(
             f"The LLM did not return valid JSON ({error}). "
             f"Reply started with: {reply.strip()[:200]!r}"
         ) from error
     if not isinstance(data, dict):
-        raise OptimizerError("The LLM did not return a JSON object.")
+        raise InvalidReplyError("The LLM did not return a JSON object.")
     return data

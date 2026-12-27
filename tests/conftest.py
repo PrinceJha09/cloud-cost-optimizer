@@ -26,7 +26,12 @@ class FakeLLM:
 
 @pytest.fixture(autouse=True)
 def llm(monkeypatch):
-    """Replace the function that contacts the LLM. The JSON parsing stays real."""
+    """Replace the function that contacts the LLM. The JSON parsing stays real.
+
+    Retries are off, so that each test sees the error of the one reply it sets.
+    test_prompt_retry.py turns them on again.
+    """
     fake = FakeLLM()
+    monkeypatch.setattr(llm_client, "MAX_RETRIES", 0)
     monkeypatch.setattr(llm_client, "_send", fake.send)
     return fake

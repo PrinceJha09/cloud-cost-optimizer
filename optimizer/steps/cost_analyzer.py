@@ -122,13 +122,22 @@ def _get_recommendations(
         total=analysis["total_monthly_cost"],
         types=", ".join(f'"{name}"' for name in TYPES),
     )
-    items = ask_for_json(prompt).get("recommendations")
+    return ask_for_json(
+        prompt, lambda reply: _read_recommendations(reply, analysis["service_costs"])
+    )
+
+
+def _read_recommendations(
+    reply: dict[str, Any], service_costs: dict[str, float]
+) -> list[dict[str, Any]]:
+    """Return the usable recommendations from the reply and check them."""
+    items = reply.get("recommendations")
     require(isinstance(items, list), "there is no list of recommendations.")
     recommendations = [
         # Use the exact cost from the bill instead of the LLM's copy of it.
-        {**item, "current_cost": analysis["service_costs"][item["service"]]}
+        {**item, "current_cost": service_costs[item["service"]]}
         for item in items
-        if _is_usable(item, analysis["service_costs"])
+        if _is_usable(item, service_costs)
     ]
     _check_recommendations(recommendations, len(items))
     return recommendations

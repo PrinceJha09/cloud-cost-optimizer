@@ -3,13 +3,13 @@
 import math
 from typing import Any
 
-from ..common.errors import OptimizerError
+from ..common.errors import InvalidReplyError
 
 
 def require(condition: bool, message: str) -> None:
     """Stop with a clear message when the LLM response is not usable."""
     if not condition:
-        raise OptimizerError(f"Invalid LLM response: {message}")
+        raise InvalidReplyError(f"Invalid LLM response: {message}")
 
 
 def is_text(value: Any) -> bool:

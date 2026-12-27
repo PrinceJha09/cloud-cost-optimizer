@@ -168,6 +168,7 @@ cloud-cost-optimizer/
 │   ├── test_cost_analyzer.py    Tests for the cost calculations
 │   ├── test_recommendations.py  Tests for the recommendation checks
 │   ├── test_full_run.py         Tests from the menu to the JSON files
+│   ├── test_prompt_retry.py     Tests for the retry with stricter instructions
 │   └── test_html_report.py      Tests for the HTML dashboard
 ├── docs/
 │   └── dashboard.png            Screenshot used in this README
@@ -188,6 +189,7 @@ Details worth knowing:
   service that is not billed, or saving more than the service costs. At least 6 must remain.
 - Savings can overlap, so the total counts at most the full cost of each service.
 - Billing is synthetic. The prices are estimates by the LLM, not real quotes.
+- If a reply from the LLM is not usable, the tool asks again up to 2 times per step. It tells the LLM what was wrong and adds stricter instructions.
 
 ## Testing
 
@@ -211,6 +213,7 @@ result every time.
 | Recommendations: 6-10, covering AWS, Azure, GCP and an open-source or free-tier option | `test_recommendations.py` |
 | Full run: from the description in the menu to the three JSON files | `test_full_run.py` |
 | HTML dashboard and its export | `test_html_report.py` |
+| Retry: an unusable reply is requested again with stricter instructions | `test_prompt_retry.py` |
 
 ### Manual runs with the real LLM
 
@@ -232,7 +235,7 @@ key to `.env`, run `python cost_optimizer.py` and try these descriptions with op
 | `The LLM request failed (401)` or `(403)` | Check the key |
 | `The LLM request failed (429)` | The rate limit was reached. Try again later |
 | `The LLM took too long to answer` | Raise `LLM_TIMEOUT_SECONDS` |
-| `Invalid LLM response` or `did not return valid JSON` | Choose option 2 again. Small models sometimes give an unusable answer |
+| `Invalid LLM response` or `did not return valid JSON` | The tool retries twice by itself. If it still fails, choose option 2 again |
 | `No monthly budget was found` | Enter the description again and include the budget |
 
 ## Tools Used

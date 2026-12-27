@@ -29,12 +29,11 @@ Project description:
 
 def extract_profile(description: str) -> dict[str, Any]:
     """Ask the LLM for the project profile and check that it is complete."""
-    profile = ask_for_json(PROMPT.format(description=description))
-    _check_profile(profile)
-    return profile
+    return ask_for_json(PROMPT.format(description=description), _check_profile)
 
 
-def _check_profile(profile: dict[str, Any]) -> None:
+def _check_profile(profile: dict[str, Any]) -> dict[str, Any]:
+    # Asking the LLM again cannot help here, so this error is not retried.
     if profile.get("budget_inr_per_month") is None:
         raise OptimizerError(
             "No monthly budget was found. Enter the description again and "
@@ -57,3 +56,5 @@ def _check_profile(profile: dict[str, Any]) -> None:
         is_text_list(profile.get("non_functional_requirements")),
         "non_functional_requirements must be a list of strings.",
     )
+
+    return profile
